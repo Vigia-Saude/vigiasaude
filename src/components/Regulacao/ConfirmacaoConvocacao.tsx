@@ -3,7 +3,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import {
   Megaphone, Send, ChevronDown, ChevronRight, ArrowDownLeft, ArrowUpRight, Bot, Loader2, FlaskConical,
-  CheckCheck, AlertCircle, Clock, UserPlus, Edit2, Phone, X, Calendar as CalendarIcon, RotateCcw,
+  CheckCheck, AlertCircle, Clock, UserPlus, Edit2, Phone, X, Calendar as CalendarIcon, RotateCcw, Trash2,
 } from 'lucide-react';
 import {
   listarConfirmacaoDetalhes,
@@ -16,6 +16,7 @@ import {
   atualizarTelefoneFila,
   completarCadastroFila,
   redefinirEntradaFila,
+  removerParticipanteFila,
   faixaScore,
   STATUS_PACIENTE_LABEL,
   type EntradaConfirmacao,
@@ -105,7 +106,11 @@ export function ConfirmacaoConvocacao({ procedureName }: Props) {
 
   const invalidar = () => {
     qc.invalidateQueries({ queryKey: ['confirmacao-detalhes'] });
+    qc.invalidateQueries({queryKey:['slots']});
+    qc.invalidateQueries({queryKey:['queues-summary']});
   };
+
+  const removerMut=useMutation({mutationFn:removerParticipanteFila,onSuccess:r=>{toast.success(r.mensagem);invalidar();},onError:(e:any)=>toast.error(e.response?.data?.erro||'Não foi possível remover o participante.')});
 
   const convocarMut = useMutation({
     mutationFn: (id: string) => convocarPaciente(id),
@@ -330,6 +335,8 @@ export function ConfirmacaoConvocacao({ procedureName }: Props) {
                   convocando={convocarMut.isPending && convocarMut.variables === e.id}
                   onRedefinir={() => redefinirMut.mutate(e.id)}
                   redefinindo={redefinirMut.isPending && redefinirMut.variables === e.id}
+                  onRemover={()=>{if(window.confirm(`Remover ${e.paciente?.nomeCompleto||'este participante'} desta fila? A vaga será liberada, as próximas mensagens serão encerradas e o histórico será preservado para relatórios.`))removerMut.mutate(e.id);}}
+                  removendo={removerMut.isPending&&removerMut.variables===e.id}
                   onSimular={(resposta, motivo) =>
                     simularMut.mutate({ queueEntryId: e.id, resposta, motivoRecusa: motivo })
                   }
@@ -685,6 +692,8 @@ interface LinhaProps {
   convocando: boolean;
   onRedefinir: () => void;
   redefinindo: boolean;
+  onRemover:()=>void;
+  removendo:boolean;
   onSimular: (resposta: 'SIM' | 'NAO', motivo?: 'SEM_TRANSPORTE') => void;
   simulando: boolean;
   totalTentativas: number;
@@ -702,6 +711,8 @@ function LinhaPaciente({
   convocando,
   onRedefinir,
   redefinindo,
+  onRemover,
+  removendo,
   onSimular,
   simulando,
   totalTentativas,
@@ -801,6 +812,9 @@ function LinhaPaciente({
         </td>
         <td className="py-4 px-5 text-right whitespace-nowrap">
           <div className="flex items-center justify-end gap-1.5">
+            <button type="button" onClick={onRemover} disabled={removendo||convocando} title="Remover participante da fila e preservar histórico" className="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-2 rounded-xl border border-rose-200 text-rose-700 hover:bg-rose-50 disabled:opacity-50 cursor-pointer">
+              {removendo?<Loader2 className="h-3.5 w-3.5 animate-spin"/>:<Trash2 className="h-3.5 w-3.5"/>} Remover
+            </button>
             {import.meta.env.DEV && e.statusPaciente !== 'AGUARDANDO' && (
               <button
                 onClick={onRedefinir}

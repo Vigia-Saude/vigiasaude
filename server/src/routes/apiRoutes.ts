@@ -198,6 +198,7 @@ router.post('/regulacao/confirmacao/inserir-fila', roleMiddleware(['REGULADOR'])
 router.patch('/regulacao/confirmacao/entrada/:queueEntryId/telefone', roleMiddleware(['REGULADOR']), confirmacaoController.atualizarTelefone);
 router.patch('/regulacao/confirmacao/entrada/:queueEntryId/cadastro', roleMiddleware(['REGULADOR']), confirmacaoController.completarCadastro);
 router.post('/regulacao/confirmacao/entrada/:queueEntryId/redefinir', roleMiddleware(['REGULADOR']), confirmacaoController.redefinirEntrada);
+router.delete('/regulacao/confirmacao/entrada/:queueEntryId',roleMiddleware(['REGULADOR']),confirmacaoController.removerEntrada);
 router.get('/regulacao/pacientes/:id/absenteismo', roleMiddleware(['REGULADOR']), confirmacaoController.absenteismo);
 router.get('/regulacao/slots', roleMiddleware(['REGULADOR']), confirmacaoController.listarSlots);
 router.put('/regulacao/slots', roleMiddleware(['REGULADOR']), confirmacaoController.salvarSlot);

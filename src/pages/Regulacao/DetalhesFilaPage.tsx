@@ -107,10 +107,10 @@ export function DetalhesFilaPage() {
 
             <div className="p-4 bg-rose-50 border border-rose-100 rounded-2xl text-xs text-rose-900 space-y-1">
               <p>
-                Você está prestes a excluir permanentemente a fila <strong>{procedureName || 'desta especialidade'}</strong>.
+                Você está prestes a encerrar a fila <strong>{procedureName || 'desta especialidade'}</strong>.
               </p>
               <p className="text-rose-700">
-                Todos os agendamentos, pacientes na fila, histórico de mensagens WhatsApp e vagas configuradas serão apagados.
+                Os participantes sairão da fila e os próximos disparos serão cancelados. Os pacientes e o histórico serão preservados para relatórios.
               </p>
             </div>
 

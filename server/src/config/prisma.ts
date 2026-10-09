@@ -65,6 +65,8 @@ const adapter = new PrismaPg(pool)
 
 const base = new PrismaClient({
   adapter,
+  // Private DEV tunnels can take longer than Prisma's 2s default to acquire a connection.
+  transactionOptions: { maxWait: 15000, timeout: 30000 },
   log: process.env.NODE_ENV === 'development' ? ['error', 'warn'] : ['error'],
 })
 

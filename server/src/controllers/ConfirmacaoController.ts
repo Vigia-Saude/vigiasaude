@@ -4,6 +4,8 @@ import { ultimaPosicaoFila } from '../services/filaPosicoes.service';
 import { z } from 'zod';
 import prisma from '../config/prisma';
 import { parseCalendarDate, validPhone } from '../services/regulacaoConfiavel.service';
+import {processarOutbox} from '../services/regulacaoConfiavel.service';
+import {removerEntradaFila,ENTRADA_REMOVIDA,erroRemocao} from '../services/removerFila.service';
 import { AuthRequest } from '../middlewares/auth';
 import { identificacaoPacienteFilaSchema, pendenciasPacienteFila } from '../schemas/cadastroFila.schema';
 import {
@@ -91,6 +93,13 @@ async function resolverCallbackId(queueEntryId: string): Promise<string | null> 
 }
 
 export class ConfirmacaoController {
+  removerEntrada=async(req:AuthRequest,res:Response):Promise<void>=>{
+    try{
+      const result=await removerEntradaFila(String(req.params.queueEntryId),req.user?.id);
+      if(result.callbackId)await processarOutbox(result.callbackId);
+      res.json(result);
+    }catch(e:any){const erro=erroRemocao(e);res.status(erro.status).json({erro:erro.mensagem});}
+  };
   // POST /api/regulacao/confirmacao/disparar-manual
   dispararManual = async (req: AuthRequest, res: Response): Promise<void> => {
     try {
@@ -207,6 +216,7 @@ export class ConfirmacaoController {
   detalhes = async (_req: AuthRequest, res: Response): Promise<void> => {
     try {
       const entries = await prisma.queueEntry.findMany({
+        where:{OR:[{bloqueioEnvio:null},{bloqueioEnvio:{not:ENTRADA_REMOVIDA}}]},
         orderBy: { posicao: 'asc' },
         take: 300,
         include: {
@@ -492,6 +502,7 @@ export class ConfirmacaoController {
         return;
       }
 
+      if(entry.bloqueioEnvio==='REMOVIDO_DA_FILA_PELO_REGULADOR'){res.status(409).json({erro:'Participante removido. Insira uma nova entrada para outro agendamento.'});return;}
       const pendente = await prisma.cicloConfirmacao.findFirst({ where: { queueEntryId, deliveryStatus: { in: ['QUEUED','UNKNOWN','ACCEPTED','SENT'] }, status: 'CONVOCADO' } });
       if (pendente) { res.status(409).json({ erro: 'Concilie o envio pendente antes de liberar ou redefinir a vaga.' }); return; }
       await prisma.cicloConfirmacao.updateMany({ where: { queueEntryId, status: 'CONVOCADO' }, data: { status: 'EXPIRADO' } });

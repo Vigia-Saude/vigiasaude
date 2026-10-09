@@ -1,5 +1,8 @@
 import { Response } from 'express';
 import prisma from '../config/prisma';
+import { ENTRADA_REMOVIDA, removerEntradaFila, conciliarEnviosParaRemocao, erroRemocao } from '../services/removerFila.service';
+import { processarOutbox } from '../services/regulacaoConfiavel.service';
+const entradasAtivas = { OR: [{bloqueioEnvio:null}, {bloqueioEnvio:{not:ENTRADA_REMOVIDA}}] };
 import { convocarEntrada, convocarTodosService } from '../services/confirmacao.service';
 import { AuthRequest } from '../middlewares/auth';
 
@@ -11,7 +14,7 @@ function getParam(param: string | string[] | undefined): string {
 export class QueueController {
   listarQueues = async (_req: AuthRequest, res: Response): Promise<void> => {
     try {
-      const entries=await prisma.queueEntry.findMany({orderBy:{posicao:'asc'}});
+      const entries=await prisma.queueEntry.findMany({where:entradasAtivas,orderBy:{posicao:'asc'}});
       const groups=new Map<string,any>();
       for(const e of entries){
         const name=e.procedimentoNome||e.procedimentoId||'Regulação';
@@ -27,7 +30,7 @@ export class QueueController {
   detalhesQueue = async (req: AuthRequest,res: Response): Promise<void> => {
     try {
       const id=getParam(req.params.procedureId);
-      const entries=(await prisma.queueEntry.findMany({orderBy:{posicao:'asc'},include:{ciclos:{orderBy:{enviadoEm:'desc'},take:1},messages:{orderBy:{criadoEm:'desc'},take:10}}})).filter(e=>(e.procedimentoNome||'').toLowerCase().replace(/[^a-z0-9]/g,'-')===id);
+      const entries=(await prisma.queueEntry.findMany({where:entradasAtivas,orderBy:{posicao:'asc'},include:{ciclos:{orderBy:{enviadoEm:'desc'},take:1},messages:{orderBy:{criadoEm:'desc'},take:10}}})).filter(e=>(e.procedimentoNome||'').toLowerCase().replace(/[^a-z0-9]/g,'-')===id);
       res.json({procedure:{id,name:entries[0]?.procedimentoNome||id},entries});
     }catch(err:any){res.status(500).json({erro:err.message});}
   };
@@ -54,112 +57,25 @@ export class QueueController {
     }
 
     try {
-      // 1. Localizar procedimentos correspondentes
-      const fichas = await prisma.filaRegulacao.findMany({
-        select: { id: true, procedimentoSolicitado: true, pacienteId: true }
+      const entries = await prisma.queueEntry.findMany();
+      const matching = entries.filter(e => {
+        const name = e.procedimentoNome || e.procedimentoId || '';
+        return name.toLowerCase().replace(/[^a-z0-9]/g, '-') === procedureId || name.toLowerCase() === procedureId.toLowerCase();
       });
-      const matchingProcNames = new Set<string>();
-      const candidatePacienteIds = new Set<string>();
-
-      for (const f of fichas) {
-        const procName = f.procedimentoSolicitado || 'Procedimento Geral';
-        const pId = procName.toLowerCase().replace(/[^a-z0-9]/g, '-');
-        if (pId === procedureId || procName.toLowerCase() === procedureId.toLowerCase()) {
-          matchingProcNames.add(procName);
-          if (f.pacienteId) candidatePacienteIds.add(f.pacienteId);
-        }
+      if(!matching.length){res.status(404).json({erro:'Fila não encontrada. Atualize a lista.'});return;}
+      for(const entry of matching)await conciliarEnviosParaRemocao(entry.id);
+      const uncertain = await prisma.regulacaoOutbox.count({where:{queueEntryId:{in:matching.map(e=>e.id)},status:{in:['SENDING','UNKNOWN']}}});
+      if(uncertain){res.status(409).json({erro:'Concilie os envios pendentes antes de encerrar a fila.'});return;}
+      // Each removal is durable and idempotent. Retrying completes any partial operation.
+      for(const entry of matching){
+        const result = await removerEntradaFila(entry.id, req.user?.id);
+        if(result.callbackId) await processarOutbox(result.callbackId);
       }
-
-      // 2. Localizar entradas em QueueEntry
-      const queueEntries = await prisma.queueEntry.findMany({
-        select: { id: true, procedimentoNome: true, procedimentoId: true, pacienteId: true }
-      });
-      const matchingQueueEntryIds: string[] = [];
-      for (const qe of queueEntries) {
-        const procName = qe.procedimentoNome || '';
-        const pId = (qe.procedimentoId || procName).toLowerCase().replace(/[^a-z0-9]/g, '-');
-        if (pId === procedureId || procName.toLowerCase() === procedureId.toLowerCase() || matchingProcNames.has(procName)) {
-          matchingQueueEntryIds.push(qe.id);
-          if (procName) matchingProcNames.add(procName);
-          if (qe.pacienteId) candidatePacienteIds.add(qe.pacienteId);
-        }
-      }
-
-      const procNamesList = Array.from(matchingProcNames);
-
-      // 3. Remover registros em transação atômica
-      await prisma.$transaction(async (tx) => {
-        if (matchingQueueEntryIds.length > 0) {
-          await tx.messageLog.deleteMany({
-            where: { queueEntryId: { in: matchingQueueEntryIds } }
-          });
-
-          await tx.cicloConfirmacao.deleteMany({
-            where: { queueEntryId: { in: matchingQueueEntryIds } }
-          });
-
-          await tx.pdfImportRow.updateMany({
-            where: { queueEntryId: { in: matchingQueueEntryIds } },
-            data: { queueEntryId: null }
-          });
-
-          await tx.queueEntry.deleteMany({
-            where: { id: { in: matchingQueueEntryIds } }
-          });
-        }
-
-        if (procNamesList.length > 0) {
-          await tx.filaRegulacao.deleteMany({
-            where: { procedimentoSolicitado: { in: procNamesList } }
-          });
-
-          await tx.slotAgenda.deleteMany({
-            where: { procedimento: { in: procNamesList } }
-          });
-        } else if (procedureId) {
-          await tx.filaRegulacao.deleteMany({
-            where: {
-              OR: [
-                { procedimentoSolicitado: { equals: procedureId, mode: 'insensitive' } },
-                { procedimentoSolicitado: { contains: procedureId, mode: 'insensitive' } }
-              ]
-            }
-          });
-          await tx.slotAgenda.deleteMany({
-            where: {
-              procedimento: { equals: procedureId, mode: 'insensitive' }
-            }
-          });
-        }
-
-        // 4. Limpar pacientes que não possuem mais nenhuma fila ou registro vinculado
-        if (candidatePacienteIds.size > 0) {
-          const pIds = Array.from(candidatePacienteIds);
-          for (const pId of pIds) {
-            const hasOtherQueue = await tx.queueEntry.count({ where: { pacienteId: pId } });
-            const hasOtherFila = await tx.filaRegulacao.count({ where: { pacienteId: pId } });
-            const hasViagens = await tx.viagemPassageiro.count({ where: { pacienteId: pId } });
-
-            if (hasOtherQueue === 0 && hasOtherFila === 0 && hasViagens === 0) {
-              await tx.pdfImportRow.updateMany({
-                where: { pacienteId: pId },
-                data: { pacienteId: null }
-              });
-              await tx.paciente.delete({ where: { id: pId } }).catch(() => {});
-            }
-          }
-        }
-      });
-
-      res.json({
-        ok: true,
-        mensagem: 'Fila excluída com sucesso!',
-        procedureId,
-        procedimentosAfetados: procNamesList
-      });
+      res.json({ok:true,mensagem:'Fila encerrada. Pacientes e histórico preservados; cancelamentos registrados no Chat.',procedureId,participantesRemovidos:matching.length});
     } catch (err: any) {
       console.error('Erro ao excluir fila:', err);
-      res.status(500).json({ erro: err.message || 'Falha ao excluir fila.' });
+      const erro=erroRemocao(err);
+      res.status(erro.status).json({erro:erro.mensagem});
     }
   };
 }

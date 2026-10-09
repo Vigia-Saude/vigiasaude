@@ -131,6 +131,12 @@ export class ChatBotGateway implements IMessagingGateway {
     return resp.data;
   }
 
+  async cancelarAgendamento(queueEntryId: string): Promise<void> {
+    await axios.post(`${this.getBaseUrl()}/api/saude/cancelar-agendamento`,{queueEntryId},{
+      headers:{'X-API-Key':process.env.CHATBOT_API_KEY||'','X-Tenant-Id':process.env.CHATBOT_TENANT_ID||''},timeout:60000,
+    });
+  }
+
   async enviarColetaMotivo(params: EnviarColetaMotivoParams): Promise<GatewayResult> {
     return this.enviar('COLETA_MOTIVO', params);
   }

@@ -114,6 +114,10 @@ export interface SimularRespostaPayload {
 }
 
 // ==== Chamadas à API ====
+export async function removerParticipanteFila(queueEntryId:string):Promise<{mensagem:string}>{
+  const {data}=await apiClient.delete(`/api/regulacao/confirmacao/entrada/${queueEntryId}`, {timeout:60000});
+  return data;
+}
 
 export async function getConfirmacaoConfig(): Promise<ConfirmacaoConfig> {
   const { data } = await apiClient.get<ConfirmacaoConfig>('/api/regulacao/config');
@@ -204,7 +208,7 @@ export async function salvarSlot(payload: {
 }
 
 export async function excluirFila(procedureId: string): Promise<{ ok: boolean; mensagem: string }> {
-  const { data } = await apiClient.delete<{ ok: boolean; mensagem: string }>(`/api/regulacao/queues/${procedureId}`);
+  const { data } = await apiClient.delete<{ ok: boolean; mensagem: string }>(`/api/regulacao/queues/${procedureId}`, {timeout:120000});
   return data;
 }
 

@@ -103,6 +103,17 @@ export async function processarOutbox(callbackId?: string) {
   await prisma.regulacaoOutbox.updateMany({ where: { status: 'SENDING', atualizadoEm: { lt: new Date(Date.now() - 120000) } }, data: { status: 'UNKNOWN', error: 'Envio interrompido; aguardando conciliação.' } });
   const itens = await prisma.regulacaoOutbox.findMany({ where: { ...(callbackId ? { callbackId } : {}), status: { in: ['PENDING', 'UNKNOWN'] } }, orderBy: { criadoEm: 'asc' }, take: 30 });
   for (const item of itens) {
+    if((item.payload as any)?.tipo==='CANCELAMENTO'){
+      const claimed=await prisma.regulacaoOutbox.updateMany({where:{id:item.id,status:{in:['PENDING','UNKNOWN']}},data:{status:'SENDING',attempts:{increment:1}}});
+      if(!claimed.count)continue;
+      try{
+        const gateway=getMessagingGateway();
+        if(!gateway.cancelarAgendamento)throw new Error('Gateway ainda não suporta encerramento de agendamento.');
+        await gateway.cancelarAgendamento(item.queueEntryId);
+        await prisma.regulacaoOutbox.update({where:{id:item.id},data:{status:'ACCEPTED',error:null}});
+      }catch(e:any){await prisma.regulacaoOutbox.update({where:{id:item.id},data:{status:'PENDING',error:e.message}});}
+      continue;
+    }
     if (item.status === 'UNKNOWN') {
       try {
         const gateway = getMessagingGateway();
@@ -136,10 +147,25 @@ export async function processarOutbox(callbackId?: string) {
   }
 }
 
-async function concluirEnvio(item: { id: string; callbackId: string; queueEntryId: string }, messageId: string, providerStatus: string) {
+// Administrative removal consults results without ever retrying a message.
+export async function conciliarEnvioSemReenvio(callbackId:string){
+  const item=await prisma.regulacaoOutbox.findUnique({where:{callbackId}});
+  if(!item||item.status!=='UNKNOWN'||(item.payload as any)?.tipo==='CANCELAMENTO')return;
+  try{
+    const gateway=getMessagingGateway();
+    if(!gateway.consultarEnvio)return;
+    const result=await gateway.consultarEnvio(callbackId);
+    if(!result||!['FAILED','ACCEPTED','SENT','DELIVERED','READ','RESPONDED','CANCELLED'].includes(result.status))return;
+    await concluirEnvio(item,result.messageId,result.status==='CANCELLED'?'FAILED':result.status,'UNKNOWN');
+  }catch{ /* Keep reservation when reconciliation is unavailable. */ }
+}
+async function concluirEnvio(item: { id: string; callbackId: string; queueEntryId: string }, messageId: string, providerStatus: string, expectedStatus?:string) {
   const state = providerStatus === 'FAILED' ? 'FAILED' : providerStatus === 'UNKNOWN' || providerStatus === 'SENDING' ? 'UNKNOWN' : 'ACCEPTED';
   await prisma.$transaction(async (tx) => {
-    await tx.regulacaoOutbox.update({ where: { id: item.id }, data: { status: state, error: state === 'FAILED' ? 'Provedor recusou o envio.' : null } });
+    if(expectedStatus){
+      const claimed=await tx.regulacaoOutbox.updateMany({where:{id:item.id,status:expectedStatus},data:{status:state,error:state==='FAILED'?'Provedor recusou o envio.':null}});
+      if(!claimed.count)return;
+    }else await tx.regulacaoOutbox.update({ where: { id: item.id }, data: { status: state, error: state === 'FAILED' ? 'Provedor recusou o envio.' : null } });
     const ciclo = await tx.cicloConfirmacao.findUniqueOrThrow({ where: { callbackId: item.callbackId } });
     // Delivery webhooks may beat the HTTP response; never downgrade them.
     await tx.cicloConfirmacao.update({ where: { id: ciclo.id }, data: { messageId, ...(ciclo.deliveryStatus === 'QUEUED' || ciclo.deliveryStatus === 'UNKNOWN' ? { deliveryStatus: state } : {}) } });
@@ -159,6 +185,7 @@ export async function processarRespostaConfiavel(callbackId: string, payload: Re
     await tx.$queryRaw`SELECT id FROM queue_entries WHERE id=${referencia.id} FOR UPDATE`;
     const ciclo = await tx.cicloConfirmacao.findUniqueOrThrow({ where: { callbackId } });
     const entry = await tx.queueEntry.findUniqueOrThrow({ where: { id: referencia.id } });
+    if(entry.bloqueioEnvio==='REMOVIDO_DA_FILA_PELO_REGULADOR'&&payload.eventType!=='DELIVERY')return {ok:false,mensagem:'Este participante foi removido da fila. A resposta não altera a vaga.',statusPaciente:entry.statusPaciente};
     if (payload.eventId) {
       const inserted = await tx.$queryRaw<Array<{ event_id: string }>>`INSERT INTO regulacao_eventos(event_id,callback_id) VALUES(${payload.eventId},${callbackId}) ON CONFLICT DO NOTHING RETURNING event_id`;
       if (!inserted.length) return { ok: true, mensagem: 'Evento já processado.', statusPaciente: entry.statusPaciente };

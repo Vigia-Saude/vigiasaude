@@ -66,6 +66,7 @@ export interface EnviarLembreteParams {
 }
 
 export interface IMessagingGateway {
+  cancelarAgendamento?(queueEntryId: string): Promise<void>;
   consultarEnvio?(callbackId: string): Promise<GatewayResult | null>;
   /** Mensagem de confirmação/reconfirmação de presença (etapas 1..N). */
   enviarConfirmacao(params: EnviarConfirmacaoParams): Promise<GatewayResult>;

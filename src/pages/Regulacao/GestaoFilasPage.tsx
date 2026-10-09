@@ -282,10 +282,10 @@ export function GestaoFilasPage() {
 
             <div className="p-4 bg-rose-50 border border-rose-100 rounded-2xl text-xs text-rose-900 space-y-1">
               <p>
-                Você está prestes a excluir permanentemente a fila <strong>{queueToDelete.name}</strong>.
+                Você está prestes a encerrar a fila <strong>{queueToDelete.name}</strong>.
               </p>
               <p className="text-rose-700">
-                Todos os <strong>{queueToDelete.total} pacientes</strong>, agendamentos, mensagens e vagas configuradas desta fila serão removidos.
+                Os <strong>{queueToDelete.total} participantes</strong> sairão da fila e os próximos disparos serão cancelados. Pacientes e histórico serão preservados para relatórios.
               </p>
             </div>
 
