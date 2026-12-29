@@ -1,15 +1,20 @@
 # Como trabalhar com os ambientes
 
-1. Abra "Gerenciador Vigia e Chat" na Área de Trabalho; selecione Vigia e clique em "Iniciar desenvolvimento local". O painel conecta os túneis DEV e abre os serviços. Use http://127.0.0.1:3000 e a API http://127.0.0.1:3101.
-2. Abra este repositório no editor de sua escolha. Peça à IA para ler AGENTS.md. O código é local e os dados são do banco DEV da VPS. Credenciais ficam nos arquivos de ambiente ignorados pelo Git; o túnel do gerenciador precisa estar ligado.
-3. Altere e teste. Se mudar estrutura do banco, crie uma nova migração Prisma versionada e aplique somente em DEV. Se alterou a estrutura manualmente, transforme a alteração em migração antes da publicação. Registros usados para teste permanecem no DEV.
-4. Faça commit dos arquivos da tarefa. A análise do gerenciador lê o commit, não alterações sem commit. Se editar novamente, faça outro commit e analise novamente.
-5. No gerenciador, selecione só o sistema alterado e clique em Analisar. Responda às perguntas no campo do painel e analise novamente, se solicitado. A aprovação da análise permite testar DEV; não equivale a publicação em produção.
-6. Clique em Publicar DEV. Aguarde status "verified" e teste. O gerenciador confere testes, migrações, estrutura do banco, build e identidade da versão. Falha ou resultado incerto impede avançar.
-7. Quando decidir entregar a mudança aos usuários, clique em Publicar produção. O gerenciador usa o mesmo commit, verifica histórico de migrações, cria backup e aplica estrutura; não copia registros de teste. Migrações incompatíveis ficam bloqueadas para uma tarefa específica de revisão.
+## Desenvolvimento local e DEV online (`developer`)
 
-Vigia e Chat têm publicações independentes. Alterações de contrato entre os dois podem exigir publicar ambos. Uma publicação de ambos não é transação atômica entre Vercel e VPS: se uma etapa falhar, confira o histórico antes de continuar.
+1. O túnel privado para o banco DEV (`vigia_dev` em `127.0.0.1:15532`) é mantido automaticamente pela tarefa agendada **`VigiaChatDevTunnel`** no logon do Windows (sem precisar abrir o Gerenciador). O Vigia local roda com API em `http://127.0.0.1:3101` e frontend Vite em `http://127.0.0.1:5174` (ou `3000` se estiver livre).
+2. Altere e teste contra o banco DEV. Se mudar estrutura do banco, crie uma nova migração Prisma SQL versionada em `server/prisma/migrations` e aplique somente em DEV (`npx prisma migrate deploy`). Registros usados para teste permanecem apenas no DEV.
+3. Faça commit somente dos arquivos da tarefa na branch `developer` e envie com `git push origin developer`.
+4. Para publicar o commit atual da branch `developer` no **DEV online** (API DEV na VPS + Frontend Preview DEV na Vercel em `https://vigiasaude-git-developer-tiscinovacoes-projects.vercel.app`), execute diretamente:
 
-Se a internet não alcançar a VPS, teste outra rede com VPN desligada; não altere para o banco de produção. O transporte SSH usa HTTPS autenticado e chave privada, mas não resolve uma rede que bloqueia o próprio IP da VPS. Após queda durante uma publicação, use "Recuperar resultado"; não repita disparos ou publicações às cegas.
+   ```powershell
+   node "C:\Users\gianc\.codex\vigia-chat-release-manager\publish-vigia-dev.mjs"
+   ```
 
-O gerenciador deste computador está em C:/Users/gianc/OneDrive/Documentos/ChatGPT/Vigia e Bot/release-manager. Chaves, logs privados e histórico ficam em C:/Users/gianc/.codex/vigia-chat-release-manager. Não versione nem compartilhe esse diretório. Para outro computador é necessária instalação/configuração própria; apenas clonar o código não instala credenciais.
+   O script exporta exatamente o commit `HEAD` da `developer`, executa build/testes/migrações/schema-diff e healthcheck na VPS DEV (`/opt/vigia-chat-development`), publica o frontend preview DEV na Vercel e aponta o alias `vigiasaude-git-developer-tiscinovacoes-projects.vercel.app`.
+
+## Produção (`main`)
+
+5. **Produção continua separada e protegida:** somente pelo botão explícito **Publicar produção** no painel **Gerenciador Vigia e Chat** (Área de Trabalho, usando o mesmo commit verificado no DEV, com backup e checagem de migrações). Nunca execute reset, seed ou db push contra produção.
+
+Chaves, logs privados e histórico ficam em `C:/Users/gianc/.codex/vigia-chat-release-manager`. Não versione nem compartilhe esse diretório.

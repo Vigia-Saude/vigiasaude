@@ -1267,7 +1267,7 @@ model AtendimentoClinico {
   motivoCancelamento String?   @map("motivo_cancelamento")
   hashIntegridade    String?   @map("hash_integridade")
   criadoEm           DateTime  @default(now()) @map("criado_em") @db.Timestamptz(6)
-  atualizadoEm       DateTime  @updatedAt @map("atualizado_em") @db.Timestamptz(6)
+  atualizadoEm       DateTime  @default(now()) @updatedAt @map("atualizado_em") @db.Timestamptz(6)
 
   triagem             TriagemSinaisVitais?
   prescricaoItens     PrescricaoItem[]
@@ -1306,7 +1306,7 @@ model TriagemSinaisVitais {
   alergiasInformadas String?            @map("alergias_informadas")
   observacao         String?
   registradoEm       DateTime           @default(now()) @map("registrado_em") @db.Timestamptz(6)
-  atualizadoEm       DateTime           @updatedAt @map("atualizado_em") @db.Timestamptz(6)
+  atualizadoEm       DateTime           @default(now()) @updatedAt @map("atualizado_em") @db.Timestamptz(6)
 
   @@index([profissionalId])
   @@map("triagens_sinais_vitais")
