@@ -27,7 +27,21 @@ const perfilEnum = z.enum([
   'REGULADOR',
   'RECEPCIONISTA_UBS',
   'GESTOR_UBS',
+  'ENFERMEIRO',
+  'TEC_ENFERMAGEM',
+  'DENTISTA',
+  'PSICOLOGO',
+  'ASSISTENTE_SOCIAL',
+  'FARMACEUTICO',
+  'FISIOTERAPEUTA',
 ]);
+
+const conselhoFieldsSchema = {
+  conselhoTipo: z.string().max(20).optional().nullable(),
+  conselhoNumero: z.string().max(30).optional().nullable(),
+  conselhoUf: z.string().max(2).optional().nullable(),
+  cbo: z.string().max(20).optional().nullable(),
+};
 
 const solicitarAcessoSchema = z.object({
   nome: z.string().min(2),
@@ -39,6 +53,7 @@ const solicitarAcessoSchema = z.object({
   justificativa: z.string().optional(),
   fornecedorId: z.string().uuid().optional(),
   password: z.string().min(8),
+  ...conselhoFieldsSchema,
 }).refine(data => {
   if (data.role === 'COMPRADOR') {
     return !!data.perfil && !!data.justificativa && data.justificativa.length >= 30;
@@ -57,6 +72,7 @@ const aprovarSchema = z.object({
   unidadeId: z.string().optional(),
   tenantSchema: z.string().optional(),
   permissoesExtras: z.record(z.string(), z.boolean()).optional(),
+  ...conselhoFieldsSchema,
 });
 
 const recusarSchema = z.object({
@@ -71,6 +87,7 @@ const editarSchema = z.object({
   tenantSchema: z.string().optional().nullable(),
   permissoesExtras: z.record(z.string(), z.boolean()).optional().nullable(),
   status: z.enum(['ATIVO', 'DESATIVADO']).optional(),
+  ...conselhoFieldsSchema,
 });
 
 const desativarSchema = z.object({
@@ -167,6 +184,10 @@ export class AuthController {
           tenantSchema: user.tenantSchema,
           unidadeId: user.unidadeId,
           unidadeNome: user.unidade?.nome,
+          conselhoTipo: user.conselhoTipo,
+          conselhoNumero: user.conselhoNumero,
+          conselhoUf: user.conselhoUf,
+          cbo: user.cbo,
         },
         token,
       });
@@ -182,7 +203,21 @@ export class AuthController {
       return res.status(400).json({ error: firstIssue(parsed.error) });
     }
 
-    const { nome, cpf, email, telefone, role, perfil, justificativa, fornecedorId, password } = parsed.data;
+    const {
+      nome,
+      cpf,
+      email,
+      telefone,
+      role,
+      perfil,
+      justificativa,
+      fornecedorId,
+      password,
+      conselhoTipo,
+      conselhoNumero,
+      conselhoUf,
+      cbo,
+    } = parsed.data;
 
     try {
       const existing = await prisma.user.findUnique({ where: { cpf } });
@@ -205,6 +240,10 @@ export class AuthController {
           perfil: role === 'COMPRADOR' ? perfil : null,
           justificativa: role === 'COMPRADOR' ? justificativa : null,
           fornecedorId: role === 'FORNECEDOR' ? fornecedorId : null,
+          conselhoTipo: conselhoTipo || null,
+          conselhoNumero: conselhoNumero || null,
+          conselhoUf: conselhoUf ? conselhoUf.toUpperCase() : null,
+          cbo: cbo || null,
           status: 'PENDENTE',
         },
       });
@@ -263,6 +302,10 @@ export class AuthController {
           fornecedorId: true,
           unidadeId: true,
           tenantSchema: true,
+          conselhoTipo: true,
+          conselhoNumero: true,
+          conselhoUf: true,
+          cbo: true,
           criadoEm: true,
           aprovadoEm: true,
           status: true,
@@ -314,7 +357,7 @@ export class AuthController {
       return res.status(400).json({ error: firstIssue(parsed.error) });
     }
 
-    const { perfil, unidadeId, tenantSchema, permissoesExtras } = parsed.data;
+    const { perfil, unidadeId, tenantSchema, permissoesExtras, conselhoTipo, conselhoNumero, conselhoUf, cbo } = parsed.data;
 
     try {
       const usuario = await prisma.user.findUnique({ where: { id } });
@@ -335,10 +378,14 @@ export class AuthController {
             : { disconnect: true },
           tenantSchema: (usuario.role === 'COMPRADOR' && !isGlobalPerfil) ? (tenantSchema ?? null) : null,
           permissoesExtras: permissoesExtras as Prisma.InputJsonValue ?? Prisma.JsonNull,
+          ...(conselhoTipo !== undefined ? { conselhoTipo: conselhoTipo || null } : {}),
+          ...(conselhoNumero !== undefined ? { conselhoNumero: conselhoNumero || null } : {}),
+          ...(conselhoUf !== undefined ? { conselhoUf: conselhoUf ? conselhoUf.toUpperCase() : null } : {}),
+          ...(cbo !== undefined ? { cbo: cbo || null } : {}),
           aprovadoPor: req.user?.id,
           aprovadoEm: new Date(),
         },
-        select: { id: true, nome: true, cpf: true, perfil: true, status: true },
+        select: { id: true, nome: true, cpf: true, perfil: true, status: true, conselhoTipo: true, conselhoNumero: true, conselhoUf: true, cbo: true },
       });
 
       return res.json({ message: 'Usuário aprovado.', usuario: atualizado });
@@ -386,7 +433,7 @@ export class AuthController {
       return res.status(400).json({ error: firstIssue(parsed.error) });
     }
 
-    const { nome, email, perfil, unidadeId, tenantSchema, permissoesExtras, status } = parsed.data;
+    const { nome, email, perfil, unidadeId, tenantSchema, permissoesExtras, status, conselhoTipo, conselhoNumero, conselhoUf, cbo } = parsed.data;
 
     try {
       const usuario = await prisma.user.findUnique({ where: { id } });
@@ -406,6 +453,10 @@ export class AuthController {
           : { disconnect: true },
         tenantSchema: (usuario.role === 'COMPRADOR' && !isGlobalPerfil) ? (tenantSchema ?? null) : null,
         permissoesExtras: permissoesExtras as Prisma.InputJsonValue ?? Prisma.JsonNull,
+        ...(conselhoTipo !== undefined ? { conselhoTipo: conselhoTipo || null } : {}),
+        ...(conselhoNumero !== undefined ? { conselhoNumero: conselhoNumero || null } : {}),
+        ...(conselhoUf !== undefined ? { conselhoUf: conselhoUf ? conselhoUf.toUpperCase() : null } : {}),
+        ...(cbo !== undefined ? { cbo: cbo || null } : {}),
       };
 
       if (status) {
@@ -423,6 +474,10 @@ export class AuthController {
           status: true,
           unidadeId: true,
           tenantSchema: true,
+          conselhoTipo: true,
+          conselhoNumero: true,
+          conselhoUf: true,
+          cbo: true,
           permissoesExtras: true,
         },
       });
@@ -485,6 +540,10 @@ export class AuthController {
           perfil: true,
           unidadeId: true,
           tenantSchema: true,
+          conselhoTipo: true,
+          conselhoNumero: true,
+          conselhoUf: true,
+          cbo: true,
           permissoesExtras: true,
           criadoEm: true,
           aprovadoEm: true,

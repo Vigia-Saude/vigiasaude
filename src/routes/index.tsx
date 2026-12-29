@@ -481,7 +481,21 @@ export const router = createBrowserRouter([
           const { NotificacoesPosto } = await import('../pages/Posto/NotificacoesPosto');
           return {
             Component: () => (
-              <ProtectedRoute allowedPerfil={['POSTO_SAUDE', 'GESTOR_UBS', 'RECEPCIONISTA_UBS', 'MEDICO']}>
+              <ProtectedRoute
+                allowedPerfil={[
+                  'POSTO_SAUDE',
+                  'GESTOR_UBS',
+                  'RECEPCIONISTA_UBS',
+                  'MEDICO',
+                  'ENFERMEIRO',
+                  'TEC_ENFERMAGEM',
+                  'DENTISTA',
+                  'PSICOLOGO',
+                  'ASSISTENTE_SOCIAL',
+                  'FARMACEUTICO',
+                  'FISIOTERAPEUTA',
+                ]}
+              >
                 <NotificacoesPosto />
               </ProtectedRoute>
             )
@@ -503,6 +517,128 @@ export const router = createBrowserRouter([
       },
 
       // Posto de Saude - Agendamentos, Atendimentos & Pacientes
+      {
+        path: 'posto/fila-clinica',
+        lazy: async () => {
+          const { FilaUnidadePage } = await import('../pages/Prontuario/FilaUnidadePage');
+          return {
+            Component: () => (
+              <ProtectedRoute
+                allowedPerfil={[
+                  'POSTO_SAUDE',
+                  'GESTOR_UBS',
+                  'RECEPCIONISTA_UBS',
+                  'REGULADOR',
+                  'SECRETARIO_SAUDE',
+                  'MEDICO',
+                  'ENFERMEIRO',
+                  'TEC_ENFERMAGEM',
+                  'DENTISTA',
+                  'PSICOLOGO',
+                  'ASSISTENTE_SOCIAL',
+                  'FARMACEUTICO',
+                  'FISIOTERAPEUTA',
+                ]}
+              >
+                <FilaUnidadePage />
+              </ProtectedRoute>
+            )
+          };
+        }
+      },
+      {
+        path: 'posto/prontuario/:pacienteId',
+        lazy: async () => {
+          const { ProntuarioPacientePage } = await import('../pages/Prontuario/ProntuarioPacientePage');
+          return {
+            Component: () => (
+              <ProtectedRoute
+                allowedPerfil={[
+                  'POSTO_SAUDE',
+                  'GESTOR_UBS',
+                  'RECEPCIONISTA_UBS',
+                  'REGULADOR',
+                  'SECRETARIO_SAUDE',
+                  'MEDICO',
+                  'ENFERMEIRO',
+                  'TEC_ENFERMAGEM',
+                  'DENTISTA',
+                  'PSICOLOGO',
+                  'ASSISTENTE_SOCIAL',
+                  'FARMACEUTICO',
+                  'FISIOTERAPEUTA',
+                ]}
+              >
+                <ProntuarioPacientePage />
+              </ProtectedRoute>
+            )
+          };
+        }
+      },
+      {
+        path: 'posto/atendimento/:atendimentoId',
+        lazy: async () => {
+          const { ConsultorioAtendimentoPage } = await import('../pages/Prontuario/ConsultorioAtendimentoPage');
+          return {
+            Component: () => (
+              <ProtectedRoute
+                allowedPerfil={[
+                  'MEDICO',
+                  'ENFERMEIRO',
+                  'TEC_ENFERMAGEM',
+                  'DENTISTA',
+                  'PSICOLOGO',
+                  'ASSISTENTE_SOCIAL',
+                  'FARMACEUTICO',
+                  'FISIOTERAPEUTA',
+                ]}
+              >
+                <ConsultorioAtendimentoPage />
+              </ProtectedRoute>
+            )
+          };
+        }
+      },
+      {
+        path: 'posto/pacientes',
+        lazy: async () => {
+          const { PacientesGrid } = await import('../pages/Pacientes/PacientesGrid');
+          return {
+            Component: () => (
+              <ProtectedRoute
+                allowedPerfil={[
+                  'POSTO_SAUDE',
+                  'GESTOR_UBS',
+                  'RECEPCIONISTA_UBS',
+                  'MEDICO',
+                  'ENFERMEIRO',
+                  'TEC_ENFERMAGEM',
+                  'DENTISTA',
+                  'PSICOLOGO',
+                  'ASSISTENTE_SOCIAL',
+                  'FARMACEUTICO',
+                  'FISIOTERAPEUTA',
+                ]}
+              >
+                <PacientesGrid />
+              </ProtectedRoute>
+            )
+          };
+        }
+      },
+      {
+        path: 'posto/pacientes/editar/:id',
+        lazy: async () => {
+          const CadastrarPaciente = (await import('../pages/Pacientes/CadastrarPaciente')).default;
+          return {
+            Component: () => (
+              <ProtectedRoute allowedPerfil={['POSTO_SAUDE', 'GESTOR_UBS', 'RECEPCIONISTA_UBS']}>
+                <CadastrarPaciente />
+              </ProtectedRoute>
+            )
+          };
+        }
+      },
       {
         path: 'posto/agendamentos',
         lazy: async () => {
@@ -550,7 +686,21 @@ export const router = createBrowserRouter([
           const { NovaFichaRegulacao } = await import('../pages/Regulacao/NovaFichaRegulacao');
           return {
             Component: () => (
-              <ProtectedRoute allowedPerfil={['POSTO_SAUDE', 'GESTOR_UBS', 'RECEPCIONISTA_UBS', 'MEDICO']}>
+              <ProtectedRoute
+                allowedPerfil={[
+                  'POSTO_SAUDE',
+                  'GESTOR_UBS',
+                  'RECEPCIONISTA_UBS',
+                  'MEDICO',
+                  'ENFERMEIRO',
+                  'TEC_ENFERMAGEM',
+                  'DENTISTA',
+                  'PSICOLOGO',
+                  'ASSISTENTE_SOCIAL',
+                  'FARMACEUTICO',
+                  'FISIOTERAPEUTA',
+                ]}
+              >
                 <NovaFichaRegulacao />
               </ProtectedRoute>
             )
@@ -563,7 +713,21 @@ export const router = createBrowserRouter([
           const { ConsultaRapidaRegulacao } = await import('../pages/Regulacao/ConsultaRapidaRegulacao');
           return {
             Component: () => (
-              <ProtectedRoute allowedPerfil={['POSTO_SAUDE', 'GESTOR_UBS', 'RECEPCIONISTA_UBS', 'MEDICO']}>
+              <ProtectedRoute
+                allowedPerfil={[
+                  'POSTO_SAUDE',
+                  'GESTOR_UBS',
+                  'RECEPCIONISTA_UBS',
+                  'MEDICO',
+                  'ENFERMEIRO',
+                  'TEC_ENFERMAGEM',
+                  'DENTISTA',
+                  'PSICOLOGO',
+                  'ASSISTENTE_SOCIAL',
+                  'FARMACEUTICO',
+                  'FISIOTERAPEUTA',
+                ]}
+              >
                 <ConsultaRapidaRegulacao />
               </ProtectedRoute>
             )
@@ -576,7 +740,21 @@ export const router = createBrowserRouter([
           const { DetalhesFichaRegulacao } = await import('../pages/Regulacao/DetalhesFichaRegulacao');
           return {
             Component: () => (
-              <ProtectedRoute allowedPerfil={['POSTO_SAUDE', 'GESTOR_UBS', 'RECEPCIONISTA_UBS', 'MEDICO']}>
+              <ProtectedRoute
+                allowedPerfil={[
+                  'POSTO_SAUDE',
+                  'GESTOR_UBS',
+                  'RECEPCIONISTA_UBS',
+                  'MEDICO',
+                  'ENFERMEIRO',
+                  'TEC_ENFERMAGEM',
+                  'DENTISTA',
+                  'PSICOLOGO',
+                  'ASSISTENTE_SOCIAL',
+                  'FARMACEUTICO',
+                  'FISIOTERAPEUTA',
+                ]}
+              >
                 <DetalhesFichaRegulacao />
               </ProtectedRoute>
             )

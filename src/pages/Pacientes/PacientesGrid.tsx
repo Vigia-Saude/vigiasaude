@@ -8,7 +8,8 @@ import {
   RefreshCw, 
   Eye, 
   Edit,
-  AlertCircle
+  AlertCircle,
+  FileText
 } from 'lucide-react';
 import { listarPacientes } from '../../services/pacienteService';
 import { DataTable, type ColumnDef } from '../../components/ui/DataTable';
@@ -97,6 +98,14 @@ export function PacientesGrid() {
 
   const handleRowActions = (row: Paciente) => (
     <div className="flex items-center gap-2">
+      <button
+        onClick={() => navigate(`/posto/prontuario/${row.id}`)}
+        className="inline-flex items-center gap-1 rounded-lg bg-cyan-50 px-2.5 py-1.5 text-xs font-semibold text-cyan-800 hover:bg-cyan-100 transition-colors cursor-pointer"
+        title="Abrir Prontuário Único"
+      >
+        <FileText className="h-3.5 w-3.5" />
+        Prontuário
+      </button>
       <button
         onClick={() => navigate(`/posto/pacientes/editar/${row.id}`)}
         className="rounded-lg p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-700 transition-colors"

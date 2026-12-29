@@ -22,7 +22,23 @@ import {
   Power
 } from 'lucide-react';
 
-type Perfil = 'SECRETARIO_SAUDE' | 'GESTOR_ESTOQUE' | 'FARMACIA' | 'MEDICO' | 'ENTREGADOR' | 'POSTO_SAUDE' | 'REGULADOR' | 'RECEPCIONISTA_UBS' | 'GESTOR_UBS';
+type Perfil =
+  | 'SECRETARIO_SAUDE'
+  | 'GESTOR_ESTOQUE'
+  | 'FARMACIA'
+  | 'MEDICO'
+  | 'ENTREGADOR'
+  | 'POSTO_SAUDE'
+  | 'REGULADOR'
+  | 'RECEPCIONISTA_UBS'
+  | 'GESTOR_UBS'
+  | 'ENFERMEIRO'
+  | 'TEC_ENFERMAGEM'
+  | 'DENTISTA'
+  | 'PSICOLOGO'
+  | 'ASSISTENTE_SOCIAL'
+  | 'FARMACEUTICO'
+  | 'FISIOTERAPEUTA';
 type Aba = 'pendentes' | 'ativos' | 'desativados';
 
 interface PendingUser {
@@ -75,6 +91,13 @@ const PERFIS: Array<{ value: Perfil; label: string }> = [
   { value: 'FARMACIA', label: 'Farmácia' },
   { value: 'RECEPCIONISTA_UBS', label: 'Recepcionista da UBS' },
   { value: 'MEDICO', label: 'Médico' },
+  { value: 'ENFERMEIRO', label: 'Enfermeiro(a)' },
+  { value: 'TEC_ENFERMAGEM', label: 'Técnico(a) de Enfermagem' },
+  { value: 'DENTISTA', label: 'Dentista (Odontologia)' },
+  { value: 'PSICOLOGO', label: 'Psicólogo(a) / Saúde Mental' },
+  { value: 'ASSISTENTE_SOCIAL', label: 'Assistente Social' },
+  { value: 'FARMACEUTICO', label: 'Farmacêutico(a) Clínico' },
+  { value: 'FISIOTERAPEUTA', label: 'Fisioterapeuta' },
   { value: 'GESTOR_UBS', label: 'Gestor da UBS' },
   { value: 'POSTO_SAUDE', label: 'Posto de Saúde (Geral)' },
   { value: 'REGULADOR', label: 'Regulador (Secretaria)' },
@@ -117,10 +140,40 @@ const PERFIL_PERMISSOES_PREVIEW: Record<Perfil, string[]> = {
   ],
   MEDICO: [
     'Agenda de Atendimentos do Dia',
-    'Preenchimento de Dados Clínicos',
+    'Prontuário Eletrônico Único (Clínico Geral + Emergência Auditada)',
+    'Prescrição Integrada CATMAT, Atestados e CID-10',
     'Encaminhamento para Regulação ou Encerramento Local',
     'Consulta Rápida por CPF/SUS',
     'Central de Notificações'
+  ],
+  ENFERMEIRO: [
+    'Fila Clínica e Triagem com Sinais Vitais e Risco',
+    'Prontuário Eletrônico Único (Clínico Geral)',
+    'Encaminhamento para Consultório e Regulação'
+  ],
+  TEC_ENFERMAGEM: [
+    'Fila Clínica e Triagem com Sinais Vitais e Risco',
+    'Apoio Clínico no Prontuário Único'
+  ],
+  DENTISTA: [
+    'Fila Clínica e Atendimento Odontológico',
+    'Prontuário Eletrônico Único e Prescrição'
+  ],
+  PSICOLOGO: [
+    'Fila Clínica e Atendimento de Saúde Mental',
+    'Registros Restritos à Categoria (Sigilo Reforçado LGPD)'
+  ],
+  ASSISTENTE_SOCIAL: [
+    'Fila Clínica e Acolhimento Social',
+    'Prontuário Eletrônico Único (Clínico Geral)'
+  ],
+  FARMACEUTICO: [
+    'Apoio Clínico e Revisão Farmacoterapêutica',
+    'Prontuário Eletrônico Único (Clínico Geral)'
+  ],
+  FISIOTERAPEUTA: [
+    'Fila Clínica e Evolução de Fisioterapia',
+    'Prontuário Eletrônico Único (Clínico Geral)'
   ],
   GESTOR_UBS: [
     'Dashboard e Estoque da UBS',

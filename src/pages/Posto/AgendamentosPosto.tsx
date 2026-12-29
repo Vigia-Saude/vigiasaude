@@ -164,12 +164,22 @@ export function AgendamentosPosto() {
                       )}
                     </td>
                     <td className="px-6 py-4 text-right">
-                      <Link
-                        to={`/posto/regulacao/${item.id}`}
-                        className="inline-flex items-center gap-1 text-xs font-bold text-cyan-700 hover:text-cyan-900 bg-cyan-50 hover:bg-cyan-100 px-3 py-1.5 rounded-lg transition-colors"
-                      >
-                        Ver Ficha
-                      </Link>
+                      <div className="flex items-center justify-end gap-1.5">
+                        {item.pacienteId && (
+                          <Link
+                            to={`/posto/prontuario/${item.pacienteId}`}
+                            className="inline-flex items-center gap-1 text-xs font-bold text-slate-700 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 px-3 py-1.5 rounded-lg transition-colors"
+                          >
+                            Prontuário
+                          </Link>
+                        )}
+                        <Link
+                          to={`/posto/regulacao/${item.id}`}
+                          className="inline-flex items-center gap-1 text-xs font-bold text-cyan-700 hover:text-cyan-900 bg-cyan-50 hover:bg-cyan-100 px-3 py-1.5 rounded-lg transition-colors"
+                        >
+                          Ver Ficha
+                        </Link>
+                      </div>
                     </td>
                   </tr>
                 ))}

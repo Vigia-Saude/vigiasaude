@@ -1,5 +1,6 @@
 import { Link, useLocation } from 'react-router';
 import { useAuth } from '../../context/AuthContext';
+import { isPerfilAssistencialFE } from '../../types';
 import { 
   Home, 
   Package, 
@@ -13,7 +14,9 @@ import {
   Search,
   Calendar,
   UserPlus,
-  Stethoscope
+  Stethoscope,
+  ClipboardList,
+  Users
 } from 'lucide-react';
 
 interface SidebarPostoProps {
@@ -27,6 +30,7 @@ export default function SidebarPosto({ isOpen, setIsOpen }: SidebarPostoProps) {
 
   const isRecepcionista = user?.perfil === 'RECEPCIONISTA_UBS';
   const isMedico = user?.perfil === 'MEDICO';
+  const isAssistencial = isPerfilAssistencialFE(user?.perfil);
   const isGestor = user?.perfil === 'GESTOR_UBS' || user?.perfil === 'POSTO_SAUDE' || !user?.perfil;
 
   const links = [
@@ -35,7 +39,9 @@ export default function SidebarPosto({ isOpen, setIsOpen }: SidebarPostoProps) {
     ...(isGestor ? [{ name: 'Pedidos de Recomposição', path: '/posto/pedidos-recomposicao', icon: ShoppingCart }] : []),
     ...(isGestor ? [{ name: 'Entregas de Reposição', path: '/posto/entregas', icon: Truck }] : []),
     
-    ...(isMedico ? [{ name: 'Atendimentos do Dia', path: '/posto/atendimentos', icon: Stethoscope }] : []),
+    ...(isAssistencial || isRecepcionista || isGestor ? [{ name: 'Fila Clínica & Triagem', path: '/posto/fila-clinica', icon: ClipboardList }] : []),
+    ...(isAssistencial || isRecepcionista || isGestor ? [{ name: 'Pacientes / Prontuários', path: '/posto/pacientes', icon: Users }] : []),
+    ...(isMedico ? [{ name: 'Atendimentos Regulação', path: '/posto/atendimentos', icon: Stethoscope }] : []),
     ...(isRecepcionista || isGestor ? [{ name: 'Agendamentos do Dia', path: '/posto/agendamentos', icon: Calendar }] : []),
     ...(isRecepcionista || isGestor ? [{ name: 'Cadastrar Paciente', path: '/posto/pacientes/novo', icon: UserPlus }] : []),
     
@@ -46,11 +52,20 @@ export default function SidebarPosto({ isOpen, setIsOpen }: SidebarPostoProps) {
     ...(isGestor ? [{ name: 'Configurações', path: '/posto/configuracoes', icon: Settings }] : []),
   ];
 
-  const profileSubtitle = isRecepcionista 
-    ? 'Recepção UBS' 
-    : isMedico 
-      ? 'Médico UBS' 
-      : 'Posto de Saúde';
+  const profileLabels: Record<string, string> = {
+    RECEPCIONISTA_UBS: 'Recepção UBS',
+    MEDICO: 'Médico UBS',
+    ENFERMEIRO: 'Enfermagem UBS',
+    TEC_ENFERMAGEM: 'Téc. Enfermagem',
+    DENTISTA: 'Odontologia UBS',
+    PSICOLOGO: 'Psicologia / Saúde Mental',
+    ASSISTENTE_SOCIAL: 'Serviço Social',
+    FARMACEUTICO: 'Farmácia Clínica',
+    FISIOTERAPEUTA: 'Fisioterapia',
+    GESTOR_UBS: 'Gestor UBS',
+  };
+
+  const profileSubtitle = (user?.perfil && profileLabels[user.perfil]) || 'Posto de Saúde';
 
   return (
     <>
@@ -68,7 +83,7 @@ export default function SidebarPosto({ isOpen, setIsOpen }: SidebarPostoProps) {
         }`}
       >
         <div className="flex h-20 items-center justify-between pl-5 pr-4 border-b border-slate-800">
-          <Link to={isMedico ? "/posto/atendimentos" : isRecepcionista ? "/posto/agendamentos" : "/posto/dashboard"} className="flex items-center gap-3 select-none">
+          <Link to={isAssistencial || isRecepcionista ? "/posto/fila-clinica" : "/posto/dashboard"} className="flex items-center gap-3 select-none">
             <Shield className="h-9 w-9 text-cyan-500 stroke-[1.5]" />
             <div className="flex flex-col">
               <span className="font-semibold text-white text-base leading-tight">Vigia Saúde</span>

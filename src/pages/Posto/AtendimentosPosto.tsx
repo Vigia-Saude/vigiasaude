@@ -10,6 +10,7 @@ import {
   Loader2,
   RefreshCw
 } from 'lucide-react';
+import { Link } from 'react-router';
 import { toast } from 'sonner';
 import { listarFilaRegulacao, atualizarFichaRegulacao } from '../../services/regulacaoService';
 import { formatCPF } from '../../lib/utils';
@@ -182,13 +183,23 @@ export function AtendimentosPosto() {
                 )}
               </div>
 
-              <button
-                onClick={() => handleOpenAtendimento(item)}
-                className="w-full py-2.5 px-4 bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs rounded-xl shadow-xs transition-all flex items-center justify-center gap-2 cursor-pointer"
-              >
-                <Stethoscope className="h-4 w-4" />
-                Iniciar / Atender Consulta
-              </button>
+              <div className="flex flex-col gap-2">
+                {item.pacienteId && (
+                  <Link
+                    to={`/posto/prontuario/${item.pacienteId}`}
+                    className="w-full py-2 px-4 bg-cyan-50 hover:bg-cyan-100 text-cyan-800 border border-cyan-200 font-bold text-xs rounded-xl transition-all flex items-center justify-center gap-2"
+                  >
+                    Abrir Prontuário Único
+                  </Link>
+                )}
+                <button
+                  onClick={() => handleOpenAtendimento(item)}
+                  className="w-full py-2.5 px-4 bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs rounded-xl shadow-xs transition-all flex items-center justify-center gap-2 cursor-pointer"
+                >
+                  <Stethoscope className="h-4 w-4" />
+                  Iniciar / Atender Consulta
+                </button>
+              </div>
             </div>
           ))}
         </div>

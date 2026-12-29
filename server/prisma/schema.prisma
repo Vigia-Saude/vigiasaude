@@ -24,6 +24,13 @@ enum Perfil {
   REGULADOR
   RECEPCIONISTA_UBS
   GESTOR_UBS
+  ENFERMEIRO
+  TEC_ENFERMAGEM
+  DENTISTA
+  PSICOLOGO
+  ASSISTENTE_SOCIAL
+  FARMACEUTICO
+  FISIOTERAPEUTA
 }
 
 enum UsuarioStatus {
@@ -279,6 +286,10 @@ model User {
   fornecedorId       String?            @map("fornecedor_id")
   fornecedor         Fornecedor?        @relation(fields: [fornecedorId], references: [id])
   telefone           String?
+  conselhoTipo       String?            @map("conselho_tipo")
+  conselhoNumero     String?            @map("conselho_numero")
+  conselhoUf         String?            @map("conselho_uf")
+  cbo                String?
   resetToken         String?            @map("reset_token")
   resetTokenExpiry   DateTime?          @map("reset_token_expiry")
   criadoEm           DateTime           @default(now()) @map("criado_em")
@@ -290,6 +301,14 @@ model User {
   filaCriadaPor      FilaRegulacao[]    @relation("FilaCriadaPor")
   filaAgendadaPor    FilaRegulacao[]    @relation("FilaAgendadaPor")
   viagensMotorista   ViagemTransporte[] @relation("ViagensMotorista")
+
+  atendimentosAbertos      AtendimentoClinico[]           @relation("AtendimentoAbertoPor")
+  atendimentosProfissional AtendimentoClinico[]           @relation("AtendimentoProfissional")
+  triagensRegistradas      TriagemSinaisVitais[]          @relation("TriagemProfissional")
+  atestadosEmitidos        AtestadoClinico[]              @relation("AtestadoEmitidoPor")
+  adendosCriados           ProntuarioAdendo[]             @relation("AdendoAutor")
+  anexosEnviados           ProntuarioAnexo[]              @relation("AnexoEnviadoPor")
+  acessosEmergenciais      ProntuarioAcessoEmergencial[]  @relation("AcessoEmergencialUsuario")
 
   @@index([fornecedorId])
   @@index([status])
@@ -611,10 +630,11 @@ model Unidade {
   atualizadoEm DateTime    @default(now()) @updatedAt @map("atualizado_em") @db.Timestamptz(6)
   deletedAt    DateTime?   @map("deleted_at") @db.Timestamptz(6)
 
-  usuarios       User[]
-  pedidos        PedidoReposicao[]
-  filasRegulacao FilaRegulacao[]
-  pacientes      Paciente[]
+  usuarios             User[]
+  pedidos              PedidoReposicao[]
+  filasRegulacao       FilaRegulacao[]
+  pacientes            Paciente[]
+  atendimentosClinicos AtendimentoClinico[]
 
   @@map("unidades")
 }
@@ -681,8 +701,13 @@ model Paciente {
   corRaca             String   @default("Não informada") @map("cor_raca")
   etnia               String?
   tipoSanguineo       String?  @map("tipo_sanguineo")
-  prontuariosAntigos  String?  @map("prontuarios_antigos")
-  alergias            String?
+  prontuariosAntigos       String?   @map("prontuarios_antigos")
+  alergias                 String?
+  alergiasNegadas          Boolean   @default(false) @map("alergias_negadas")
+  condicoesCronicas        String?   @map("condicoes_cronicas")
+  medicamentosUsoContinuo  String?   @map("medicamentos_uso_continuo")
+  gestante                 Boolean   @default(false)
+  dum                      DateTime? @db.Date
   familia             String?
   area                String?
   subarea             String?
@@ -732,6 +757,9 @@ model Paciente {
   fichasRegulacao      FilaRegulacao[]
   viagensPassageiro    ViagemPassageiro[]
   historicoAbsenteismo HistoricoAbsenteismo[]
+  atendimentosClinicos AtendimentoClinico[]
+  anexosProntuario     ProntuarioAnexo[]
+  acessosEmergenciais  ProntuarioAcessoEmergencial[]
 
   @@index([unidadeOrigemId])
   @@map("pacientes")
@@ -770,6 +798,9 @@ model FilaRegulacao {
   agendadoPorUsuarioId String? @map("agendado_por_usuario_id")
   agendadoPor          User?   @relation("FilaAgendadaPor", fields: [agendadoPorUsuarioId], references: [id])
 
+  atendimentoClinicoId String?             @map("atendimento_clinico_id")
+  atendimentoClinico   AtendimentoClinico? @relation(fields: [atendimentoClinicoId], references: [id], onDelete: SetNull)
+
   criadoEm     DateTime @default(now()) @map("criado_em")
   atualizadoEm DateTime @updatedAt @map("atualizado_em")
 
@@ -777,6 +808,7 @@ model FilaRegulacao {
   @@index([statusAgendamento])
   @@index([pacienteId])
   @@index([criadoPorUsuarioId])
+  @@index([atendimentoClinicoId])
   @@map("fila_regulacao")
 }
 
@@ -1144,4 +1176,237 @@ model ViagemPassageiro {
   @@index([viagemId])
   @@index([pacienteId])
   @@map("viagem_passageiros")
+}
+
+// ─── Módulo Prontuário Eletrônico Único (Fase 1) ─────────────────────────────
+
+enum StatusAtendimentoClinico {
+  AGUARDANDO_TRIAGEM
+  EM_TRIAGEM
+  AGUARDANDO_ATENDIMENTO
+  EM_ATENDIMENTO
+  FINALIZADO
+  CANCELADO
+}
+
+enum ClassificacaoRisco {
+  NAO_URGENTE
+  POUCO_URGENTE
+  URGENTE
+  MUITO_URGENTE
+  EMERGENCIA
+}
+
+enum NivelSigiloProntuario {
+  ADMINISTRATIVO
+  CLINICO_GERAL
+  RESTRITO_CATEGORIA
+}
+
+enum CategoriaClinica {
+  MEDICO
+  ENFERMAGEM
+  ODONTOLOGIA
+  PSICOLOGIA
+  SERVICO_SOCIAL
+  FARMACIA
+  FISIOTERAPIA
+  ADMINISTRATIVO
+}
+
+enum ContextoSigiloClinico {
+  AMBULATORIAL_GERAL
+  SAUDE_MENTAL
+  UTI_INTERNACAO
+  SIGILO_MANUAL
+}
+
+enum TipoEntradaAtendimento {
+  FILA_RECEPCAO
+  ATENDIMENTO_DIRETO
+}
+
+enum TipoAtestadoClinico {
+  ATESTADO_MEDICO
+  DECLARACAO_COMPARECIMENTO
+}
+
+model AtendimentoClinico {
+  id             String   @id @default(uuid())
+  pacienteId     String   @map("paciente_id")
+  paciente       Paciente @relation(fields: [pacienteId], references: [id], onDelete: Restrict)
+  unidadeId      String   @map("unidade_id")
+  unidade        Unidade  @relation(fields: [unidadeId], references: [id], onDelete: Restrict)
+  abertoPorId    String   @map("aberto_por_id")
+  abertoPor      User     @relation("AtendimentoAbertoPor", fields: [abertoPorId], references: [id], onDelete: Restrict)
+  profissionalId String?  @map("profissional_id")
+  profissional   User?    @relation("AtendimentoProfissional", fields: [profissionalId], references: [id], onDelete: Restrict)
+
+  categoriaAutor CategoriaClinica         @default(ADMINISTRATIVO) @map("categoria_autor")
+  status         StatusAtendimentoClinico @default(AGUARDANDO_TRIAGEM)
+  tipoEntrada    TipoEntradaAtendimento   @default(FILA_RECEPCAO) @map("tipo_entrada")
+  nivelSigilo    NivelSigiloProntuario    @default(CLINICO_GERAL) @map("nivel_sigilo")
+  contextoSigilo ContextoSigiloClinico    @default(AMBULATORIAL_GERAL) @map("contexto_sigilo")
+
+  motivoVisita    String? @map("motivo_visita")
+  subjetivo       String?
+  objetivo        String?
+  avaliacao       String?
+  plano           String?
+  evolucaoLivre   String? @map("evolucao_livre")
+  cid10Codigo     String? @map("cid10_codigo")
+  cid10Descricao  String? @map("cid10_descricao")
+  ciap2Codigo     String? @map("ciap2_codigo")
+  ciap2Descricao  String? @map("ciap2_descricao")
+  condutaDesfecho String? @map("conduta_desfecho")
+
+  abertoEm           DateTime  @default(now()) @map("aberto_em") @db.Timestamptz(6)
+  iniciadoEm         DateTime? @map("iniciado_em") @db.Timestamptz(6)
+  finalizadoEm       DateTime? @map("finalizado_em") @db.Timestamptz(6)
+  canceladoEm        DateTime? @map("cancelado_em") @db.Timestamptz(6)
+  motivoCancelamento String?   @map("motivo_cancelamento")
+  hashIntegridade    String?   @map("hash_integridade")
+  criadoEm           DateTime  @default(now()) @map("criado_em") @db.Timestamptz(6)
+  atualizadoEm       DateTime  @updatedAt @map("atualizado_em") @db.Timestamptz(6)
+
+  triagem             TriagemSinaisVitais?
+  prescricaoItens     PrescricaoItem[]
+  atestados           AtestadoClinico[]
+  adendos             ProntuarioAdendo[]
+  anexos              ProntuarioAnexo[]
+  acessosEmergenciais ProntuarioAcessoEmergencial[]
+  fichasRegulacao     FilaRegulacao[]
+
+  @@index([pacienteId, abertoEm(sort: Desc)])
+  @@index([unidadeId, status, abertoEm])
+  @@index([profissionalId])
+  @@map("atendimentos_clinicos")
+}
+
+model TriagemSinaisVitais {
+  id             String             @id @default(uuid())
+  atendimentoId  String             @unique @map("atendimento_id")
+  atendimento    AtendimentoClinico @relation(fields: [atendimentoId], references: [id], onDelete: Restrict)
+  profissionalId String             @map("profissional_id")
+  profissional   User               @relation("TriagemProfissional", fields: [profissionalId], references: [id], onDelete: Restrict)
+
+  pressaoSistolica   Int?               @map("pressao_sistolica")
+  pressaoDiastolica  Int?               @map("pressao_diastolica")
+  freqCardiaca       Int?               @map("freq_cardiaca")
+  freqRespiratoria   Int?               @map("freq_respiratoria")
+  temperatura        Decimal?           @db.Decimal(4, 1)
+  saturacaoO2        Int?               @map("saturacao_o2")
+  glicemiaCapilar    Int?               @map("glicemia_capilar")
+  glicemiaCondicao   String?            @map("glicemia_condicao")
+  escalaDor          Int?               @map("escala_dor")
+  pesoKg             Decimal?           @map("peso_kg") @db.Decimal(5, 2)
+  alturaCm           Decimal?           @map("altura_cm") @db.Decimal(5, 1)
+  queixaPrincipal    String             @map("queixa_principal")
+  classificacaoRisco ClassificacaoRisco @default(POUCO_URGENTE) @map("classificacao_risco")
+  alergiasInformadas String?            @map("alergias_informadas")
+  observacao         String?
+  registradoEm       DateTime           @default(now()) @map("registrado_em") @db.Timestamptz(6)
+  atualizadoEm       DateTime           @updatedAt @map("atualizado_em") @db.Timestamptz(6)
+
+  @@index([profissionalId])
+  @@map("triagens_sinais_vitais")
+}
+
+model PrescricaoItem {
+  id                    String             @id @default(uuid())
+  atendimentoId         String             @map("atendimento_id")
+  atendimento           AtendimentoClinico @relation(fields: [atendimentoId], references: [id], onDelete: Restrict)
+  catmatCodigo          String?            @map("catmat_codigo")
+  medicamentoNome       String             @map("medicamento_nome")
+  concentracao          String?
+  formaFarmaceutica     String?            @map("forma_farmaceutica")
+  posologia             String
+  viaAdministracao      String?            @map("via_administracao")
+  duracaoDias           Int?               @map("duracao_dias")
+  quantidade            String?
+  usoContinuo           Boolean            @default(false) @map("uso_continuo")
+  observacao            String?
+  disponivelRedeMomento   Boolean?           @map("disponivel_rede_momento")
+  alertaAlergiaConfirmado Boolean            @default(false) @map("alerta_alergia_confirmado")
+  justificativaAlergia    String?            @map("justificativa_alergia")
+  criadoEm              DateTime           @default(now()) @map("criado_em") @db.Timestamptz(6)
+
+  @@index([atendimentoId])
+  @@map("prescricao_itens")
+}
+
+model AtestadoClinico {
+  id              String              @id @default(uuid())
+  atendimentoId   String              @map("atendimento_id")
+  atendimento     AtendimentoClinico  @relation(fields: [atendimentoId], references: [id], onDelete: Restrict)
+  tipo            TipoAtestadoClinico @default(ATESTADO_MEDICO)
+  diasAfastamento Int?                @map("dias_afastamento")
+  dataInicio      DateTime            @map("data_inicio") @db.Date
+  incluirCid      Boolean             @default(false) @map("incluir_cid")
+  cid10Codigo     String?             @map("cid10_codigo")
+  texto           String
+  emitidoPorId    String              @map("emitido_por_id")
+  emitidoPor      User                @relation("AtestadoEmitidoPor", fields: [emitidoPorId], references: [id], onDelete: Restrict)
+  emitidoEm       DateTime            @default(now()) @map("emitido_em") @db.Timestamptz(6)
+
+  @@index([atendimentoId])
+  @@index([emitidoPorId])
+  @@map("atestados_clinicos")
+}
+
+model ProntuarioAdendo {
+  id             String             @id @default(uuid())
+  atendimentoId  String             @map("atendimento_id")
+  atendimento    AtendimentoClinico @relation(fields: [atendimentoId], references: [id], onDelete: Restrict)
+  autorId        String             @map("autor_id")
+  autor          User               @relation("AdendoAutor", fields: [autorId], references: [id], onDelete: Restrict)
+  categoriaAutor CategoriaClinica   @map("categoria_autor")
+  texto          String
+  criadoEm       DateTime           @default(now()) @map("criado_em") @db.Timestamptz(6)
+
+  @@index([atendimentoId])
+  @@index([autorId])
+  @@map("prontuario_adendos")
+}
+
+model ProntuarioAnexo {
+  id             String                @id @default(uuid())
+  pacienteId     String                @map("paciente_id")
+  paciente       Paciente              @relation(fields: [pacienteId], references: [id], onDelete: Restrict)
+  atendimentoId  String?               @map("atendimento_id")
+  atendimento    AtendimentoClinico?   @relation(fields: [atendimentoId], references: [id], onDelete: Restrict)
+  enviadoPorId   String                @map("enviado_por_id")
+  enviadoPor     User                  @relation("AnexoEnviadoPor", fields: [enviadoPorId], references: [id], onDelete: Restrict)
+  categoriaAutor CategoriaClinica      @map("categoria_autor")
+  nivelSigilo    NivelSigiloProntuario @default(CLINICO_GERAL) @map("nivel_sigilo")
+  nomeOriginal   String                @map("nome_original")
+  mimeType       String                @map("mime_type")
+  tamanhoBytes   Int                   @map("tamanho_bytes")
+  storageKey     String                @unique @map("storage_key")
+  descricao      String?
+  criadoEm       DateTime              @default(now()) @map("criado_em") @db.Timestamptz(6)
+
+  @@index([pacienteId])
+  @@index([atendimentoId])
+  @@map("prontuario_anexos")
+}
+
+model ProntuarioAcessoEmergencial {
+  id               String              @id @default(uuid())
+  pacienteId       String              @map("paciente_id")
+  paciente         Paciente            @relation(fields: [pacienteId], references: [id], onDelete: Restrict)
+  atendimentoId    String?             @map("atendimento_id")
+  atendimento      AtendimentoClinico? @relation(fields: [atendimentoId], references: [id], onDelete: Restrict)
+  usuarioId        String              @map("usuario_id")
+  usuario          User                @relation("AcessoEmergencialUsuario", fields: [usuarioId], references: [id], onDelete: Restrict)
+  categoriaUsuario CategoriaClinica    @map("categoria_usuario")
+  justificativa    String
+  ipOrigem         String?             @map("ip_origem")
+  userAgent        String?             @map("user_agent")
+  unidadeId        String?             @map("unidade_id")
+  concedidoEm      DateTime            @default(now()) @map("concedido_em") @db.Timestamptz(6)
+  expiraEm         DateTime            @map("expira_em") @db.Timestamptz(6)
+
+  @@index([pacienteId, usuarioId, expiraEm])
+  @@map("prontuario_acessos_emergenciais")
 }

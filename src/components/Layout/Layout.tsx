@@ -25,6 +25,13 @@ export default function Layout() {
       case 'GESTOR_UBS':
       case 'RECEPCIONISTA_UBS':
       case 'MEDICO':
+      case 'ENFERMEIRO':
+      case 'TEC_ENFERMAGEM':
+      case 'DENTISTA':
+      case 'PSICOLOGO':
+      case 'ASSISTENTE_SOCIAL':
+      case 'FARMACEUTICO':
+      case 'FISIOTERAPEUTA':
         return <SidebarPosto isOpen={sidebarOpen} setIsOpen={setSidebarOpen} />;
       case 'ENTREGADOR':
         return <SidebarMotorista isOpen={sidebarOpen} setIsOpen={setSidebarOpen} />;

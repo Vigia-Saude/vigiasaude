@@ -21,6 +21,9 @@ import { FilaWhatsappController } from '../controllers/FilaWhatsappController';
 import { QueueController } from '../controllers/QueueController';
 import { ConfirmacaoController } from '../controllers/ConfirmacaoController';
 import { ViagemTransporteController } from '../controllers/ViagemTransporteController';
+import { ProntuarioController, uploadProntuarioAnexoConfig } from '../controllers/ProntuarioController';
+import { requirePerfil } from '../middlewares/prontuarioAuth';
+import { PERFIS_ASSISTENCIAIS, PERFIS_PRONTUARIO_LEITURA, PERFIS_UBS_ACESSO } from '../services/prontuarioAuthService';
 
 const router = Router();
 const pedidoController = new PedidoController();
@@ -42,6 +45,7 @@ const filaWhatsappController = new FilaWhatsappController();
 const queueController = new QueueController();
 const confirmacaoController = new ConfirmacaoController();
 const viagemTransporteController = new ViagemTransporteController();
+const prontuarioController = new ProntuarioController();
 
 
 // Todas as rotas da API requerem autenticação
@@ -156,7 +160,7 @@ router.get('/motorista/viagens/:id/relatorio', roleMiddleware(TRANSPORTE_ROLES),
 
 
 // Rotas de Pacientes
-const UBS_PROFILES = ['POSTO_SAUDE', 'GESTOR_UBS', 'RECEPCIONISTA_UBS', 'MEDICO'];
+const UBS_PROFILES = [...PERFIS_UBS_ACESSO];
 router.post('/pacientes', roleMiddleware(UBS_PROFILES), pacienteController.criar.bind(pacienteController));
 router.get('/pacientes', roleMiddleware(UBS_PROFILES), pacienteController.listar.bind(pacienteController));
 router.get('/pacientes/busca', roleMiddleware(UBS_PROFILES), pacienteController.buscar.bind(pacienteController));
@@ -216,6 +220,27 @@ router.patch('/regulacao/:id', roleMiddleware(UBS_PROFILES), regulacaoController
 router.patch('/regulacao/:id/agendar', roleMiddleware(['REGULADOR']), regulacaoController.agendar);
 router.patch('/regulacao/:id/avisar-paciente', roleMiddleware(UBS_PROFILES), regulacaoController.avisarPaciente);
 router.patch('/regulacao/:id/status', roleMiddleware([...UBS_PROFILES, 'REGULADOR', 'SECRETARIO_SAUDE']), regulacaoController.atualizarStatus);
+
+// ─── Rotas do Prontuário Eletrônico Único (Fase 1) ───────────────────────────
+// Autorização estrita por req.user.perfil (sem fallback em role: COMPRADOR).
+router.get('/prontuario/fila-dia', requirePerfil(PERFIS_PRONTUARIO_LEITURA), prontuarioController.listarFilaDia);
+router.post('/prontuario/atendimentos', requirePerfil(PERFIS_PRONTUARIO_LEITURA), prontuarioController.criarAtendimento);
+router.get('/prontuario/atendimentos/:id', requirePerfil(PERFIS_PRONTUARIO_LEITURA), prontuarioController.obterAtendimentoPorId);
+router.patch('/prontuario/atendimentos/:id/cancelar', requirePerfil(PERFIS_PRONTUARIO_LEITURA), prontuarioController.cancelarAtendimento);
+router.put('/prontuario/atendimentos/:id/triagem', requirePerfil(PERFIS_ASSISTENCIAIS), prontuarioController.salvarTriagem);
+router.post('/prontuario/atendimentos/:id/assumir', requirePerfil(PERFIS_ASSISTENCIAIS), prontuarioController.assumirAtendimento);
+router.put('/prontuario/atendimentos/:id/evolucao', requirePerfil(PERFIS_ASSISTENCIAIS), prontuarioController.salvarEvolucao);
+router.post('/prontuario/atendimentos/:id/finalizar', requirePerfil(PERFIS_ASSISTENCIAIS), prontuarioController.finalizarAtendimento);
+router.post('/prontuario/atendimentos/:id/adendos', requirePerfil(PERFIS_ASSISTENCIAIS), prontuarioController.adicionarAdendo);
+router.post('/prontuario/atendimentos/:id/encaminhar-regulacao', requirePerfil(PERFIS_ASSISTENCIAIS), prontuarioController.encaminharRegulacao);
+router.post('/prontuario/atendimentos/:id/anexos', requirePerfil(PERFIS_ASSISTENCIAIS), uploadProntuarioAnexoConfig.single('file'), prontuarioController.uploadAnexo);
+router.get('/prontuario/anexos/:anexoId/download', requirePerfil(PERFIS_ASSISTENCIAIS), prontuarioController.downloadAnexo);
+router.get('/prontuario/pacientes/:pacienteId', requirePerfil(PERFIS_PRONTUARIO_LEITURA), prontuarioController.obterProntuarioPaciente);
+router.patch('/prontuario/pacientes/:pacienteId/resumo-clinico', requirePerfil(PERFIS_ASSISTENCIAIS), prontuarioController.atualizarResumoClinico);
+router.get('/prontuario/auditoria/acessos-emergenciais', requirePerfil(PERFIS_PRONTUARIO_LEITURA), prontuarioController.listarAcessosEmergenciais);
+router.post('/prontuario/pacientes/:pacienteId/acesso-emergencial', requirePerfil(PERFIS_ASSISTENCIAIS), prontuarioController.solicitarAcessoEmergencial);
+router.get('/prontuario/medicamentos/buscar', requirePerfil(PERFIS_ASSISTENCIAIS), prontuarioController.buscarMedicamentos);
+router.get('/prontuario/cid10/buscar', requirePerfil(PERFIS_ASSISTENCIAIS), prontuarioController.buscarCid10);
 
 export default router;
 

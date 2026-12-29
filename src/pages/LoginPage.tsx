@@ -38,6 +38,24 @@ export default function LoginPage() {
         navigate('/motorista/dashboard');
       } else if (user.perfil === 'REGULADOR') {
         navigate('/regulador/fila');
+      } else if (
+        user.perfil &&
+        [
+          'MEDICO',
+          'ENFERMEIRO',
+          'TEC_ENFERMAGEM',
+          'DENTISTA',
+          'PSICOLOGO',
+          'ASSISTENTE_SOCIAL',
+          'FARMACEUTICO',
+          'FISIOTERAPEUTA',
+        ].includes(user.perfil)
+      ) {
+        navigate('/posto/fila-clinica');
+      } else if (user.perfil === 'RECEPCIONISTA_UBS') {
+        navigate('/posto/fila-clinica');
+      } else if (user.perfil === 'GESTOR_UBS') {
+        navigate('/posto/dashboard');
       } else {
         navigate('/dashboard');
       }

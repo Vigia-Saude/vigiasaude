@@ -1,13 +1,13 @@
 import { ReactNode } from 'react';
 import { Navigate, useLocation } from 'react-router';
 import { useAuth } from '../context/AuthContext';
-import type { UserRole } from '../types';
+import type { UserPerfil, UserRole } from '../types';
 
 interface ProtectedRouteProps {
   children: ReactNode;
   allowedRoles?: UserRole[];
-  allowedPerfil?: ('SECRETARIO_SAUDE' | 'GESTOR_ESTOQUE' | 'FARMACIA' | 'MEDICO' | 'ENTREGADOR' | 'POSTO_SAUDE' | 'REGULADOR' | 'RECEPCIONISTA_UBS' | 'GESTOR_UBS')[];
-  excludePerfil?: ('SECRETARIO_SAUDE' | 'GESTOR_ESTOQUE' | 'FARMACIA' | 'MEDICO' | 'ENTREGADOR' | 'POSTO_SAUDE' | 'REGULADOR' | 'RECEPCIONISTA_UBS' | 'GESTOR_UBS')[];
+  allowedPerfil?: UserPerfil[];
+  excludePerfil?: UserPerfil[];
 }
 
 export function ProtectedRoute({ children, allowedRoles, allowedPerfil, excludePerfil }: ProtectedRouteProps) {
